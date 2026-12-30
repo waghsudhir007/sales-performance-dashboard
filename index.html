@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Performance Dashboard — Sudhir Wagh</title>
+<meta name="description" content="Interactive sales dashboard built from 300 sample orders: KPIs, revenue by category, city and month, with working filters. By Sudhir Wagh.">
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#16213a; --text:#e2e8f0;
+    --muted:#94a3b8; --accent:#38bdf8; --accent2:#34d399; --border:#334155;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.5;padding:24px 16px 48px}
+  .wrap{max-width:1100px;margin:0 auto}
+  header h1{font-size:1.9rem;letter-spacing:-.02em}
+  header p{color:var(--muted);margin-top:6px;max-width:760px}
+  header a{color:var(--accent);text-decoration:none}
+  header a:hover{text-decoration:underline}
+  .filters{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 8px;
+           background:var(--panel);border:1px solid var(--border);
+           border-radius:12px;padding:16px}
+  .filters label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;
+                 color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .filters select{background:var(--panel2);color:var(--text);
+                  border:1px solid var(--border);border-radius:8px;
+                  padding:8px 10px;font-size:.95rem;min-width:160px}
+  .filters button{align-self:flex-end;background:transparent;color:var(--accent);
+                  border:1px solid var(--accent);border-radius:8px;
+                  padding:8px 16px;font-size:.95rem;cursor:pointer}
+  .filters button:hover{background:rgba(56,189,248,.12)}
+  .note{color:var(--muted);font-size:.85rem;margin:8px 2px 0}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+        gap:16px;margin:20px 0}
+  .kpi{background:var(--panel);border:1px solid var(--border);
+       border-radius:12px;padding:18px}
+  .kpi .label{font-size:.78rem;color:var(--muted);text-transform:uppercase;
+              letter-spacing:.07em}
+  .kpi .value{font-size:1.7rem;font-weight:700;margin-top:6px;letter-spacing:-.01em}
+  .kpi .sub{color:var(--muted);font-size:.85rem;margin-top:2px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);
+        border-radius:12px;padding:18px}
+  .card.full{grid-column:1/-1}
+  .card h2{font-size:1.05rem;margin-bottom:14px}
+  .bar-row{display:grid;grid-template-columns:110px 1fr 110px;gap:10px;
+           align-items:center;margin:8px 0;font-size:.9rem}
+  .bar-row .name{color:var(--muted);white-space:nowrap;overflow:hidden;
+                 text-overflow:ellipsis}
+  .bar-track{background:var(--panel2);border-radius:6px;height:20px;overflow:hidden}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));
+            border-radius:6px;transition:width .35s ease;min-width:2px}
+  .bar-row .amt{text-align:right;font-variant-numeric:tabular-nums}
+  .empty{color:var(--muted);font-size:.9rem;padding:12px 0}
+  footer{margin-top:28px;color:var(--muted);font-size:.88rem}
+  footer a{color:var(--accent);text-decoration:none}
+  footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Sales Performance Dashboard</h1>
+    <p>Interactive dashboard over <strong>300 sample orders</strong> (Jan–Dec 2026,
+       5 cities, 4 categories). This page is the web preview of the same
+       dashboard logic I built for Power BI — same data, same KPIs, same
+       slicers. Use the filters: every KPI and chart below recomputes live.
+       Built by <a href="https://github.com/waghsudhir007">Sudhir Wagh</a>.</p>
+  </header>
+
+  <div class="filters">
+    <label>City
+      <select id="f-city"><option value="">All cities</option></select>
+    </label>
+    <label>Category
+      <select id="f-category"><option value="">All categories</option></select>
+    </label>
+    <label>Month
+      <select id="f-month"><option value="">All months</option></select>
+    </label>
+    <button id="f-reset" type="button">Reset filters</button>
+  </div>
+  <p class="note" id="filter-note"></p>
+
+  <section class="kpis">
+    <div class="kpi"><div class="label">Total orders</div>
+      <div class="value" id="kpi-orders">–</div><div class="sub">order lines</div></div>
+    <div class="kpi"><div class="label">Total revenue</div>
+      <div class="value" id="kpi-revenue">–</div><div class="sub">INR</div></div>
+    <div class="kpi"><div class="label">Average order value</div>
+      <div class="value" id="kpi-aov">–</div><div class="sub">revenue ÷ orders</div></div>
+    <div class="kpi"><div class="label">Cities</div>
+      <div class="value" id="kpi-cities">–</div><div class="sub">in current selection</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card"><h2>Revenue by category</h2><div id="chart-category"></div></div>
+    <div class="card"><h2>Revenue by city</h2><div id="chart-city"></div></div>
+    <div class="card full"><h2>Monthly revenue trend</h2><div id="chart-month"></div></div>
+  </section>
+
+  <footer>
+    <p>Sample/practice data — not from a real company. Source data:
+       <a href="data/sales_data.csv">data/sales_data.csv</a> ·
+       SQL analysis of the same data:
+       <a href="https://github.com/waghsudhir007/sql-sales-analysis">sql-sales-analysis</a> ·
+       Portfolio: <a href="https://waghsudhir007.github.io/">waghsudhir007.github.io</a></p>
+  </footer>
+</div>
+
+<script>
+// Embedded order data: [month, city, category, product, quantity, total_amount]
+// Generated from data/sales_data.csv (300 sample orders).
+const DATA = [["2026-12","Mumbai","Electronics","Mobile Phone",1,18000],["2026-11","Nandurbar","Electronics","Headphones",1,2500],["2026-07","Pune","Electronics","Mobile Phone",5,90000],["2026-09","Nandurbar","Furniture","Office Chair",2,17000],["2026-07","Nandurbar","Furniture","Office Chair",5,42500],["2026-03","Nashik","Furniture","Desk",1,12000],["2026-04","Pune","Furniture","Desk",2,24000],["2026-02","Nashik","Electronics","Mobile Phone",4,72000],["2026-12","Pune","Furniture","Desk",1,12000],["2026-09","Nandurbar","Stationery","Pen Pack",1,250],["2026-04","Pune","Stationery","Notebook",5,600],["2026-02","Pune","Furniture","Office Chair",3,25500],["2026-08","Nashik","Stationery","Pen Pack",3,750],["2026-06","Nashik","Electronics","Headphones",3,7500],["2026-11","Mumbai","Electronics","Mobile Phone",5,90000],["2026-07","Nandurbar","Electronics","Headphones",4,10000],["2026-01","Pune","Furniture","Office Chair",3,25500],["2026-05","Nandurbar","Stationery","Notebook",4,480],["2026-11","Nagpur","Stationery","Notebook",2,240],["2026-03","Nandurbar","Electronics","Headphones",3,7500],["2026-07","Nashik","Furniture","Desk",5,60000],["2026-09","Pune","Furniture","Office Chair",2,17000],["2026-11","Nagpur","Electronics","Mobile Phone",2,36000],["2026-07","Nandurbar","Electronics","Mobile Phone",4,72000],["2026-01","Pune","Furniture","Desk",5,60000],["2026-02","Mumbai","Furniture","Desk",3,36000],["2026-12","Nandurbar","Home","Water Bottle",1,499],["2026-02","Nashik","Electronics","Headphones",5,12500],["2026-06","Nandurbar","Furniture","Office Chair",2,17000],["2026-06","Pune","Electronics","Laptop",5,275000],["2026-04","Nandurbar","Stationery","Notebook",3,360],["2026-12","Pune","Electronics","Mobile Phone",1,18000],["2026-11","Mumbai","Electronics","Headphones",2,5000],["2026-10","Nandurbar","Furniture","Desk",5,60000],["2026-07","Nashik","Furniture","Office Chair",3,25500],["2026-08","Mumbai","Home","Water Bottle",5,2495],["2026-01","Mumbai","Electronics","Mobile Phone",3,54000],["2026-02","Pune","Furniture","Office Chair",1,8500],["2026-01","Pune","Furniture","Office Chair",1,8500],["2026-11","Nandurbar","Furniture","Office Chair",3,25500],["2026-10","Nagpur","Electronics","Headphones",5,12500],["2026-02","Nagpur","Stationery","Pen Pack",2,500],["2026-07","Pune","Stationery","Notebook",4,480],["2026-07","Pune","Electronics","Mobile Phone",1,18000],["2026-04","Mumbai","Furniture","Office Chair",2,17000],["2026-05","Pune","Stationery","Pen Pack",2,500],["2026-02","Nandurbar","Home","Water Bottle",5,2495],["2026-04","Nagpur","Electronics","Laptop",1,55000],["2026-07","Nagpur","Home","Water Bottle",2,998],["2026-05","Nagpur","Electronics","Laptop",4,220000],["2026-12","Nandurbar","Furniture","Desk",4,48000],["2026-04","Pune","Home","Water Bottle",2,998],["2026-01","Nagpur","Electronics","Laptop",3,165000],["2026-09","Mumbai","Electronics","Headphones",1,2500],["2026-02","Mumbai","Electronics","Mobile Phone",5,90000],["2026-10","Nandurbar","Stationery","Pen Pack",1,250],["2026-02","Nandurbar","Electronics","Laptop",5,275000],["2026-04","Nashik","Stationery","Notebook",3,360],["2026-07","Nashik","Furniture","Office Chair",3,25500],["2026-02","Nandurbar","Home","Water Bottle",3,1497],["2026-09","Nashik","Electronics","Mobile Phone",1,18000],["2026-02","Nashik","Electronics","Headphones",3,7500],["2026-09","Nandurbar","Electronics","Headphones",4,10000],["2026-05","Mumbai","Electronics","Laptop",5,275000],["2026-02","Mumbai","Furniture","Desk",1,12000],["2026-10","Nashik","Furniture","Desk",3,36000],["2026-09","Pune","Furniture","Office Chair",3,25500],["2026-05","Nashik","Electronics","Mobile Phone",4,72000],["2026-03","Nandurbar","Electronics","Headphones",3,7500],["2026-01","Mumbai","Stationery","Pen Pack",5,1250],["2026-10","Nagpur","Electronics","Laptop",3,165000],["2026-05","Pune","Electronics","Headphones",1,2500],["2026-11","Pune","Stationery","Notebook",2,240],["2026-07","Mumbai","Stationery","Notebook",5,600],["2026-03","Mumbai","Furniture","Office Chair",2,17000],["2026-11","Mumbai","Stationery","Notebook",4,480],["2026-12","Pune","Furniture","Desk",2,24000],["2026-04","Nagpur","Home","Water Bottle",2,998],["2026-04","Mumbai","Stationery","Notebook",3,360],["2026-05","Nashik","Stationery","Pen Pack",3,750],["2026-07","Nandurbar","Stationery","Notebook",5,600],["2026-02","Nandurbar","Stationery","Notebook",1,120],["2026-02","Nashik","Furniture","Desk",1,12000],["2026-10","Nagpur","Stationery","Notebook",4,480],["2026-01","Pune","Furniture","Office Chair",3,25500],["2026-07","Nashik","Furniture","Office Chair",3,25500],["2026-12","Nashik","Stationery","Notebook",1,120],["2026-07","Nandurbar","Stationery","Pen Pack",3,750],["2026-07","Mumbai","Electronics","Headphones",2,5000],["2026-09","Nashik","Furniture","Desk",4,48000],["2026-07","Nandurbar","Furniture","Desk",2,24000],["2026-08","Mumbai","Stationery","Notebook",4,480],["2026-11","Nandurbar","Home","Water Bottle",2,998],["2026-04","Mumbai","Stationery","Notebook",1,120],["2026-01","Nagpur","Furniture","Office Chair",2,17000],["2026-07","Mumbai","Electronics","Mobile Phone",4,72000],["2026-07","Pune","Stationery","Pen Pack",4,1000],["2026-04","Nandurbar","Electronics","Mobile Phone",4,72000],["2026-09","Pune","Home","Water Bottle",1,499],["2026-08","Nandurbar","Home","Water Bottle",2,998],["2026-10","Nandurbar","Stationery","Notebook",4,480],["2026-08","Nagpur","Stationery","Pen Pack",5,1250],["2026-04","Nashik","Home","Water Bottle",3,1497],["2026-05","Nashik","Home","Water Bottle",2,998],["2026-06","Nandurbar","Furniture","Office Chair",3,25500],["2026-03","Mumbai","Electronics","Mobile Phone",2,36000],["2026-07","Nandurbar","Furniture","Office Chair",1,8500],["2026-01","Nagpur","Home","Water Bottle",4,1996],["2026-12","Nandurbar","Stationery","Pen Pack",5,1250],["2026-01","Nagpur","Stationery","Pen Pack",4,1000],["2026-12","Nandurbar","Stationery","Pen Pack",5,1250],["2026-04","Nagpur","Furniture","Office Chair",4,34000],["2026-06","Nagpur","Electronics","Laptop",4,220000],["2026-03","Pune","Electronics","Headphones",4,10000],["2026-10","Pune","Stationery","Pen Pack",5,1250],["2026-08","Nashik","Stationery","Pen Pack",2,500],["2026-04","Nashik","Stationery","Pen Pack",3,750],["2026-07","Pune","Stationery","Pen Pack",3,750],["2026-12","Nashik","Home","Water Bottle",1,499],["2026-11","Pune","Furniture","Office Chair",1,8500],["2026-01","Mumbai","Furniture","Office Chair",2,17000],["2026-11","Mumbai","Electronics","Headphones",4,10000],["2026-06","Nandurbar","Home","Water Bottle",3,1497],["2026-05","Pune","Electronics","Mobile Phone",2,36000],["2026-11","Mumbai","Furniture","Desk",5,60000],["2026-12","Mumbai","Electronics","Mobile Phone",5,90000],["2026-11","Pune","Electronics","Mobile Phone",3,54000],["2026-09","Nashik","Electronics","Laptop",3,165000],["2026-11","Nagpur","Electronics","Mobile Phone",5,90000],["2026-07","Nagpur","Home","Water Bottle",1,499],["2026-03","Nashik","Electronics","Headphones",4,10000],["2026-07","Nandurbar","Home","Water Bottle",4,1996],["2026-04","Pune","Furniture","Desk",3,36000],["2026-04","Nandurbar","Furniture","Desk",4,48000],["2026-01","Nashik","Stationery","Pen Pack",3,750],["2026-04","Nashik","Electronics","Headphones",4,10000],["2026-10","Nashik","Stationery","Notebook",3,360],["2026-04","Nagpur","Electronics","Laptop",5,275000],["2026-04","Nagpur","Home","Water Bottle",5,2495],["2026-02","Nagpur","Home","Water Bottle",1,499],["2026-11","Nagpur","Furniture","Office Chair",3,25500],["2026-12","Nashik","Stationery","Notebook",4,480],["2026-05","Pune","Home","Water Bottle",3,1497],["2026-02","Mumbai","Furniture","Office Chair",3,25500],["2026-12","Nandurbar","Furniture","Office Chair",2,17000],["2026-04","Nashik","Furniture","Desk",1,12000],["2026-01","Mumbai","Electronics","Headphones",3,7500],["2026-01","Mumbai","Furniture","Desk",1,12000],["2026-01","Nagpur","Home","Water Bottle",1,499],["2026-06","Nashik","Home","Water Bottle",4,1996],["2026-02","Pune","Home","Water Bottle",1,499],["2026-03","Nashik","Electronics","Laptop",2,110000],["2026-02","Nagpur","Electronics","Mobile Phone",2,36000],["2026-07","Nagpur","Furniture","Office Chair",5,42500],["2026-07","Nandurbar","Furniture","Desk",5,60000],["2026-12","Mumbai","Electronics","Laptop",5,275000],["2026-11","Mumbai","Furniture","Office Chair",3,25500],["2026-02","Nagpur","Electronics","Headphones",5,12500],["2026-08","Mumbai","Home","Water Bottle",5,2495],["2026-12","Pune","Furniture","Desk",3,36000],["2026-11","Mumbai","Furniture","Office Chair",3,25500],["2026-09","Mumbai","Stationery","Pen Pack",1,250],["2026-02","Nashik","Furniture","Desk",2,24000],["2026-02","Nashik","Furniture","Desk",4,48000],["2026-09","Nagpur","Stationery","Pen Pack",3,750],["2026-01","Nashik","Electronics","Mobile Phone",5,90000],["2026-02","Nandurbar","Furniture","Desk",1,12000],["2026-10","Mumbai","Electronics","Laptop",3,165000],["2026-11","Nashik","Home","Water Bottle",5,2495],["2026-07","Nagpur","Electronics","Headphones",5,12500],["2026-06","Nashik","Electronics","Mobile Phone",4,72000],["2026-06","Nagpur","Electronics","Mobile Phone",2,36000],["2026-09","Pune","Furniture","Desk",4,48000],["2026-06","Nagpur","Stationery","Notebook",3,360],["2026-08","Mumbai","Electronics","Laptop",5,275000],["2026-08","Pune","Stationery","Notebook",5,600],["2026-09","Nashik","Furniture","Office Chair",3,25500],["2026-02","Nandurbar","Home","Water Bottle",4,1996],["2026-05","Nandurbar","Furniture","Office Chair",2,17000],["2026-04","Pune","Stationery","Pen Pack",1,250],["2026-11","Nagpur","Home","Water Bottle",1,499],["2026-12","Nagpur","Furniture","Desk",5,60000],["2026-08","Nagpur","Home","Water Bottle",2,998],["2026-09","Mumbai","Furniture","Office Chair",5,42500],["2026-07","Nandurbar","Electronics","Mobile Phone",3,54000],["2026-05","Nandurbar","Furniture","Desk",1,12000],["2026-08","Nashik","Home","Water Bottle",2,998],["2026-09","Nashik","Stationery","Notebook",5,600],["2026-10","Nagpur","Furniture","Office Chair",2,17000],["2026-12","Nagpur","Electronics","Laptop",3,165000],["2026-08","Nandurbar","Stationery","Pen Pack",2,500],["2026-08","Nagpur","Stationery","Notebook",1,120],["2026-07","Mumbai","Electronics","Laptop",2,110000],["2026-05","Nagpur","Electronics","Mobile Phone",4,72000],["2026-11","Nagpur","Electronics","Mobile Phone",3,54000],["2026-09","Pune","Stationery","Notebook",4,480],["2026-04","Nagpur","Furniture","Office Chair",3,25500],["2026-08","Nashik","Electronics","Mobile Phone",1,18000],["2026-06","Nashik","Electronics","Laptop",1,55000],["2026-07","Nandurbar","Stationery","Notebook",3,360],["2026-11","Mumbai","Stationery","Pen Pack",5,1250],["2026-10","Nandurbar","Electronics","Headphones",1,2500],["2026-10","Nagpur","Furniture","Office Chair",4,34000],["2026-05","Nagpur","Furniture","Desk",4,48000],["2026-03","Nashik","Furniture","Desk",5,60000],["2026-12","Nashik","Furniture","Desk",4,48000],["2026-08","Nagpur","Furniture","Office Chair",4,34000],["2026-05","Pune","Stationery","Notebook",5,600],["2026-01","Pune","Stationery","Pen Pack",3,750],["2026-04","Nashik","Home","Water Bottle",3,1497],["2026-10","Mumbai","Furniture","Office Chair",2,17000],["2026-05","Pune","Electronics","Mobile Phone",1,18000],["2026-02","Nagpur","Stationery","Notebook",2,240],["2026-03","Nashik","Electronics","Headphones",2,5000],["2026-05","Nashik","Furniture","Desk",2,24000],["2026-08","Mumbai","Stationery","Notebook",1,120],["2026-06","Nagpur","Stationery","Pen Pack",5,1250],["2026-09","Nashik","Electronics","Laptop",3,165000],["2026-07","Nashik","Furniture","Desk",5,60000],["2026-08","Nandurbar","Electronics","Mobile Phone",2,36000],["2026-04","Nagpur","Stationery","Notebook",5,600],["2026-02","Pune","Furniture","Desk",4,48000],["2026-02","Nandurbar","Furniture","Desk",4,48000],["2026-08","Nandurbar","Electronics","Headphones",4,10000],["2026-12","Nagpur","Stationery","Pen Pack",5,1250],["2026-10","Pune","Electronics","Mobile Phone",4,72000],["2026-08","Nashik","Stationery","Notebook",2,240],["2026-09","Pune","Electronics","Mobile Phone",3,54000],["2026-04","Nagpur","Stationery","Pen Pack",3,750],["2026-11","Pune","Electronics","Mobile Phone",2,36000],["2026-04","Nandurbar","Electronics","Laptop",3,165000],["2026-09","Mumbai","Furniture","Office Chair",1,8500],["2026-03","Nandurbar","Furniture","Office Chair",3,25500],["2026-03","Nashik","Electronics","Laptop",3,165000],["2026-11","Mumbai","Electronics","Headphones",1,2500],["2026-04","Pune","Electronics","Laptop",3,165000],["2026-01","Nagpur","Electronics","Headphones",3,7500],["2026-08","Nashik","Electronics","Mobile Phone",1,18000],["2026-09","Pune","Electronics","Mobile Phone",4,72000],["2026-11","Nagpur","Furniture","Desk",4,48000],["2026-11","Nagpur","Stationery","Pen Pack",4,1000],["2026-06","Pune","Electronics","Mobile Phone",1,18000],["2026-10","Nandurbar","Electronics","Headphones",3,7500],["2026-10","Nagpur","Stationery","Notebook",4,480],["2026-12","Nandurbar","Stationery","Pen Pack",1,250],["2026-08","Nashik","Furniture","Office Chair",4,34000],["2026-07","Nashik","Home","Water Bottle",4,1996],["2026-11","Mumbai","Stationery","Pen Pack",3,750],["2026-02","Pune","Home","Water Bottle",1,499],["2026-12","Mumbai","Stationery","Pen Pack",1,250],["2026-09","Pune","Electronics","Laptop",5,275000],["2026-11","Pune","Stationery","Pen Pack",3,750],["2026-05","Nandurbar","Furniture","Desk",5,60000],["2026-11","Pune","Furniture","Office Chair",2,17000],["2026-06","Nashik","Stationery","Notebook",5,600],["2026-09","Nandurbar","Furniture","Office Chair",4,34000],["2026-11","Nashik","Electronics","Laptop",5,275000],["2026-05","Nashik","Electronics","Laptop",2,110000],["2026-01","Mumbai","Stationery","Notebook",3,360],["2026-03","Pune","Stationery","Pen Pack",1,250],["2026-04","Nagpur","Electronics","Mobile Phone",5,90000],["2026-06","Nashik","Stationery","Notebook",2,240],["2026-03","Nandurbar","Electronics","Mobile Phone",1,18000],["2026-05","Nagpur","Electronics","Laptop",1,55000],["2026-08","Mumbai","Home","Water Bottle",5,2495],["2026-07","Nandurbar","Electronics","Mobile Phone",3,54000],["2026-11","Mumbai","Home","Water Bottle",5,2495],["2026-01","Nashik","Stationery","Pen Pack",5,1250],["2026-05","Pune","Furniture","Office Chair",2,17000],["2026-12","Mumbai","Electronics","Laptop",4,220000],["2026-12","Nandurbar","Stationery","Pen Pack",5,1250],["2026-07","Pune","Stationery","Notebook",1,120],["2026-08","Nashik","Stationery","Pen Pack",1,250],["2026-07","Nagpur","Stationery","Pen Pack",5,1250],["2026-07","Mumbai","Furniture","Desk",1,12000],["2026-02","Pune","Home","Water Bottle",3,1497],["2026-10","Pune","Furniture","Office Chair",4,34000],["2026-12","Nashik","Stationery","Pen Pack",3,750],["2026-09","Nandurbar","Electronics","Headphones",1,2500],["2026-06","Mumbai","Furniture","Office Chair",3,25500],["2026-03","Mumbai","Furniture","Office Chair",1,8500],["2026-03","Nagpur","Electronics","Headphones",1,2500],["2026-10","Nandurbar","Home","Water Bottle",5,2495],["2026-03","Nagpur","Stationery","Notebook",3,360],["2026-05","Nashik","Home","Water Bottle",3,1497],["2026-08","Pune","Electronics","Mobile Phone",3,54000],["2026-02","Pune","Stationery","Notebook",3,360],["2026-10","Pune","Stationery","Pen Pack",4,1000],["2026-11","Nandurbar","Home","Water Bottle",5,2495],["2026-03","Pune","Home","Water Bottle",5,2495],["2026-09","Pune","Stationery","Notebook",1,120],["2026-08","Nandurbar","Furniture","Office Chair",4,34000],["2026-06","Nagpur","Electronics","Headphones",3,7500],["2026-01","Nashik","Stationery","Notebook",5,600],["2026-02","Nagpur","Electronics","Mobile Phone",3,54000],["2026-12","Nandurbar","Furniture","Desk",3,36000],["2026-02","Mumbai","Electronics","Headphones",3,7500],["2026-11","Nagpur","Stationery","Notebook",3,360],["2026-12","Nandurbar","Electronics","Headphones",5,12500],["2026-03","Nandurbar","Stationery","Pen Pack",3,750]];
+
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const monthName = m => new Date(m + "-01T00:00:00")
+  .toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+
+function fillSelect(id, values, labelFn) {
+  const sel = document.getElementById(id);
+  values.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = labelFn ? labelFn(v) : v;
+    sel.appendChild(o);
+  });
+}
+const uniq = idx => [...new Set(DATA.map(r => r[idx]))].sort();
+fillSelect("f-city", uniq(1));
+fillSelect("f-category", uniq(2));
+fillSelect("f-month", uniq(0), monthName);
+
+function aggregate(rows, idx) {
+  const map = new Map();
+  rows.forEach(r => map.set(r[idx], (map.get(r[idx]) || 0) + r[5]));
+  return [...map.entries()];
+}
+
+function renderChart(elId, entries, labelFn) {
+  const el = document.getElementById(elId);
+  if (!entries.length) { el.innerHTML = '<p class="empty">No orders match the current filters.</p>'; return; }
+  const max = Math.max(...entries.map(e => e[1]));
+  el.innerHTML = entries.map(([name, value]) => `
+    <div class="bar-row">
+      <span class="name">${labelFn ? labelFn(name) : name}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(value / max * 100).toFixed(1)}%"></div></div>
+      <span class="amt">${inr(value)}</span>
+    </div>`).join("");
+}
+
+function render() {
+  const city = document.getElementById("f-city").value;
+  const category = document.getElementById("f-category").value;
+  const month = document.getElementById("f-month").value;
+  const rows = DATA.filter(r =>
+    (!city || r[1] === city) &&
+    (!category || r[2] === category) &&
+    (!month || r[0] === month));
+
+  const revenue = rows.reduce((s, r) => s + r[5], 0);
+  document.getElementById("kpi-orders").textContent = rows.length.toLocaleString("en-IN");
+  document.getElementById("kpi-revenue").textContent = inr(revenue);
+  document.getElementById("kpi-aov").textContent = rows.length ? inr(revenue / rows.length) : "₹0";
+  document.getElementById("kpi-cities").textContent = new Set(rows.map(r => r[1])).size;
+
+  const active = [city, category, month ? monthName(month) : ""].filter(Boolean);
+  document.getElementById("filter-note").textContent = active.length
+    ? `Showing ${rows.length} of ${DATA.length} orders — filtered by ${active.join(" · ")}.`
+    : `Showing all ${DATA.length} sample orders. Pick a filter to slice the dashboard.`;
+
+  const byValueDesc = (a, b) => b[1] - a[1];
+  renderChart("chart-category", aggregate(rows, 2).sort(byValueDesc));
+  renderChart("chart-city", aggregate(rows, 1).sort(byValueDesc));
+  renderChart("chart-month",
+    aggregate(rows, 0).sort((a, b) => a[0].localeCompare(b[0])), monthName);
+}
+
+["f-city", "f-category", "f-month"].forEach(id =>
+  document.getElementById(id).addEventListener("change", render));
+document.getElementById("f-reset").addEventListener("click", () => {
+  ["f-city", "f-category", "f-month"].forEach(id => document.getElementById(id).value = "");
+  render();
+});
+render();
+</script>
+</body>
+</html>
